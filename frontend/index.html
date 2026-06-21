@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>平面波导电磁场仿真系统</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <header class="app-header">
+            <h1>平面波导电磁场分布仿真</h1>
+            <p class="subtitle">基于传输矩阵法求解麦克斯韦方程组 | Transfer Matrix Method</p>
+        </header>
+
+        <div class="main-layout">
+            <aside class="control-panel">
+                <section class="panel-section">
+                    <h2>物理参数</h2>
+                    <div class="form-group">
+                        <label for="wavelength">波长 λ (μm)</label>
+                        <input type="number" id="wavelength" value="1.55" step="0.01" min="0.1" max="10">
+                    </div>
+                    <div class="form-group">
+                        <label for="polarization">偏振模式</label>
+                        <select id="polarization">
+                            <option value="0">TE (横电波)</option>
+                            <option value="1">TM (横磁波)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="modeIndex">模式阶次</label>
+                        <input type="number" id="modeIndex" value="0" min="0" step="1">
+                    </div>
+                </section>
+
+                <section class="panel-section">
+                    <h2>波导层结构</h2>
+                    <div id="layers-container"></div>
+                    <div class="layer-buttons">
+                        <button id="add-layer-btn" class="btn btn-secondary">+ 添加中间层</button>
+                        <button id="reset-layers-btn" class="btn btn-secondary">重置为3层</button>
+                    </div>
+                </section>
+
+                <section class="panel-section">
+                    <h2>计算范围</h2>
+                    <div class="form-row">
+                        <div class="form-group half">
+                            <label for="xMin">X 最小 (μm)</label>
+                            <input type="number" id="xMin" value="-5" step="0.1">
+                        </div>
+                        <div class="form-group half">
+                            <label for="xMax">X 最大 (μm)</label>
+                            <input type="number" id="xMax" value="10" step="0.1">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group half">
+                            <label for="yMin">Y 最小 (μm)</label>
+                            <input type="number" id="yMin" value="-3" step="0.1">
+                        </div>
+                        <div class="form-group half">
+                            <label for="yMax">Y 最大 (μm)</label>
+                            <input type="number" id="yMax" value="3" step="0.1">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="numPoints">X方向采样点数</label>
+                        <input type="number" id="numPoints" value="2000" min="100" max="10000" step="100">
+                    </div>
+                </section>
+
+                <section class="panel-section">
+                    <button id="compute-btn" class="btn btn-primary btn-large">▶ 开始计算（全部模式）</button>
+                    <div id="progress-container" class="progress-container" style="display:none;">
+                        <div class="progress-bar">
+                            <div id="progress-fill" class="progress-fill"></div>
+                        </div>
+                        <div id="progress-text" class="progress-text">准备中...</div>
+                    </div>
+                    <div id="status-indicator" class="status-indicator idle">就绪</div>
+                </section>
+
+                <section class="panel-section">
+                    <h2>计算结果</h2>
+                    <div class="result-grid" id="result-grid">
+                        <div class="result-item">
+                            <span class="label">有效折射率</span>
+                            <span class="value" id="res-neff">-</span>
+                        </div>
+                        <div class="result-item">
+                            <span class="label">传播常数 β</span>
+                            <span class="value" id="res-beta">-</span>
+                        </div>
+                        <div class="result-item">
+                            <span class="label">波数 k₀</span>
+                            <span class="value" id="res-k0">-</span>
+                        </div>
+                        <div class="result-item">
+                            <span class="label">发现模式数</span>
+                            <span class="value" id="res-modes">-</span>
+                        </div>
+                        <div class="result-item full-width">
+                            <span class="label">计算耗时</span>
+                            <span class="value" id="res-time">-</span>
+                        </div>
+                    </div>
+                    <div id="modes-list" class="modes-list" style="display:none;">
+                        <h3>所有本征模 (n_eff):</h3>
+                        <div id="modes-values"></div>
+                    </div>
+                </section>
+            </aside>
+
+            <main class="visualization-area">
+                <div class="chart-container">
+                    <div class="chart-header">
+                        <h2>1D 电场强度分布 |E(x)|² — 多模对比</h2>
+                        <div class="chart-controls">
+                            <label class="toggle-label">
+                                <input type="checkbox" id="show-real" checked>
+                                显示 E(x) 实部
+                            </label>
+                            <label>
+                                归一化:
+                                <select id="normalization">
+                                    <option value="peak">峰值归一化</option>
+                                    <option value="power">功率归一化</option>
+                                </select>
+                            </label>
+                        </div>
+                    </div>
+                    <canvas id="chart1D" width="800" height="400"></canvas>
+                    <div class="chart-legend" id="legend-1d">
+                        <span class="legend-item"><span class="swatch layer-boundary"></span> 层边界</span>
+                    </div>
+                </div>
+
+                <div class="chart-container">
+                    <div class="chart-header">
+                        <h2>2D 横截面电场分布热力图</h2>
+                        <div class="chart-controls">
+                            <label>
+                                显示模式:
+                                <select id="heatmap-mode-select">
+                                    <option value="0">基模 (TE₀)</option>
+                                </select>
+                            </label>
+                            <label>
+                                配色方案:
+                                <select id="colormap">
+                                    <option value="viridis">Viridis (蓝-黄)</option>
+                                    <option value="inferno">Inferno (黑-红-黄)</option>
+                                    <option value="plasma">Plasma (紫-红-黄)</option>
+                                    <option value="hot">Hot (黑-红-白)</option>
+                                    <option value="jet">Jet (蓝-青-黄-红)</option>
+                                </select>
+                            </label>
+                            <label class="toggle-label">
+                                <input type="checkbox" id="show-contours" checked>
+                                显示层结构
+                            </label>
+                        </div>
+                    </div>
+                    <canvas id="heatmap" width="800" height="450"></canvas>
+                    <div class="colorbar-container">
+                        <canvas id="colorbar" width="780" height="30"></canvas>
+                        <div class="colorbar-labels">
+                            <span>0</span>
+                            <span>0.25</span>
+                            <span>0.5</span>
+                            <span>0.75</span>
+                            <span>1.0 (归一化)</span>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

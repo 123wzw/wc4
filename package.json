@@ -1,0 +1,15 @@
+{
+  "name": "waveguide-simulator",
+  "version": "1.0.0",
+  "description": "平面波导电磁场分布仿真系统 - 基于传输矩阵法求解麦克斯韦方程组",
+  "private": true,
+  "scripts": {
+    "install:all": "npm --prefix server install",
+    "build:wasm": "cd wasm && emcc -O3 -s WASM=1 -s MODULARIZE=1 -s EXPORT_NAME='WaveguideModule' -s EXPORTED_FUNCTIONS='[_malloc,_free,_compute_electric_field,_free_result,_get_num_modes,_clear_heap_caches,_compute_all_modes_field]' -s EXPORTED_RUNTIME_METHODS='[ccall,cwrap,getValue,setValue,HEAPF64,HEAPU8]' -s ALLOW_MEMORY_GROWTH=1 -s STACK_SIZE=131072 -o waveguide.js waveguide.cpp",
+    "dev:server": "npm --prefix server run dev",
+    "start": "npm --prefix server start"
+  },
+  "keywords": ["waveguide", "maxwell", "em", "simulation", "wasm"],
+  "author": "",
+  "license": "MIT"
+}
